@@ -33,5 +33,16 @@ check certificate 0 "$(openssl x509 -in /etc/ssl/certs/devops.crt -noout \
     -checkend "${MIN_CERT_SECONDS:-2592000}" >/dev/null; echo $?)"
 check writable 0 "$(find /var/www/devops-site -perm -o+w -print |wc -l)"
 check key 600 "$(sudo -n /usr/bin/stat -c %a /etc/ssl/private/devops.key)"
+echo '[5] Docker Compose'
+cd "$HOME/app" || exit 1
+check docker active "$(systemctl is-active docker)"
+db=$(docker compose ps -q db)
+check postgres healthy "$(docker inspect -f '{{.State.Health.Status}}' "$db")"
+check loopback 127.0.0.1:5000 "$(docker compose port app 5000)"
+check public_sockets 0 "$(ss -H -ltn | awk '$4 ~ /:(5000|5432)$/ && $4 !~ /^127[.]0[.]0[.]1:/ {n++} END{print n+0}')"
+check private_db "" "$(docker compose port db 5432 2>/dev/null | sed '/^:0$/d')"
+check env 600 "$(stat -c '%a' .env)"
+check health ok "$(curl --noproxy '*' -fsS --max-time 4 --resolve devops.local:443:127.0.0.1 \
+    --cacert /etc/ssl/certs/devops.crt https://devops.local/app/health)"
 printf 'Passed %s, failed %s\n' "$pass" "$fail"
 [[ $fail -eq 0 ]]
