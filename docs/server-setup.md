@@ -48,3 +48,20 @@ UFW ограничивает входящие по умолчанию, исхо�
 - s02-keys-configured — после успешного входа по ключу.
 - s03-ssh-hardened — после проверки ограничений входа до включения UFW.
 
+
+## 8. Веб-сервер
+Пакет nginx, ресурс /etc/nginx/sites-available/devops-site, ссылка в sites-enabled.
+Отключить default. Корень /var/www/devops-site принадлежит devops, каталоги 755, файлы 644.
+Для devops.local на 80 настроен ответ 301, на 443 — TLS 1.2/1.3, index.html, 404.html.
+Открытый сертификат /etc/ssl/certs/devops.crt (644), закрытый ключ /etc/ssl/private/devops.key
+(600, root). Создать на сервере от root на 365 дней:
+
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048 -sha256 \
+      -subj '/CN=devops.local' -addext 'subjectAltName=DNS:devops.local' \
+      -keyout /etc/ssl/private/devops.key -out /etc/ssl/certs/devops.crt
+
+Применить после nginx -t через systemctl reload nginx. Снимок s04-nginx-https.
+Скопировать только открытый сертификат на клиент в ~/devops.crt.
+Из чистой рабочей копии выполнить scripts/deploy.sh --dry-run и затем scripts/deploy.sh.
+Для нестандартных путей задать COURSE_SSH_CONFIG и COURSE_CA.
+На сервере scripts/audit.sh проверяет в том числе nginx -t и права ключа через sudo.

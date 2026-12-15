@@ -26,5 +26,12 @@ check UFW active "$(awk '/^Status:/{print $2}' <<<"$firewall")"
 check Incoming deny "$(awk '/^Default:/{print $2}' <<<"$firewall")"
 echo '[3] Users'
 awk -F: '$3>=1000 && $3<65534 {print $1, $3}' /etc/passwd
+echo '[4] Nginx'
+check nginx active "$(systemctl is-active nginx)"
+check config 0 "$(sudo -n /usr/sbin/nginx -t >/dev/null 2>&1; echo $?)"
+check certificate 0 "$(openssl x509 -in /etc/ssl/certs/devops.crt -noout \
+    -checkend "${MIN_CERT_SECONDS:-2592000}" >/dev/null; echo $?)"
+check writable 0 "$(find /var/www/devops-site -perm -o+w -print |wc -l)"
+check key 600 "$(sudo -n /usr/bin/stat -c %a /etc/ssl/private/devops.key)"
 printf 'Passed %s, failed %s\n' "$pass" "$fail"
 [[ $fail -eq 0 ]]
