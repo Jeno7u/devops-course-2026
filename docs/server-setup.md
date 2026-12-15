@@ -65,3 +65,29 @@ UFW ограничивает входящие по умолчанию, исхо�
 Из чистой рабочей копии выполнить scripts/deploy.sh --dry-run и затем scripts/deploy.sh.
 Для нестандартных путей задать COURSE_SSH_CONFIG и COURSE_CA.
 На сервере scripts/audit.sh проверяет в том числе nginx -t и права ключа через sudo.
+
+## 9. Контейнеризация
+Docker Engine 29.10.2 и плагин Compose v5.8.1 установлены из официального apt-репозитория
+Docker для Ubuntu 24.04. Пользователь devops входит в группу docker. Эта группа даёт
+административный доступ к Docker, включать в неё только администратора стенда.
+
+Перенести содержимое app/ в ~/app на ВМ с исключением .env. Создать файл из .env.example
+только на ВМ, задать новый случайный пароль, установить режим 600 до запуска проекта.
+Запустить из ~/app команду docker compose up -d --build --wait. Для проверки использовать
+docker compose ps, docker compose exec app getent hosts db и scripts/audit.sh.
+В сети backend приложение обращается к db:5432, порт PostgreSQL не опубликован.
+Том app_db_data хранит /var/lib/postgresql/data. Обычный down сохраняет том.
+Gunicorn доступен на ВМ по 127.0.0.1:5000. Снимок s05-docker-compose сохраняет этап до прокси.
+
+Добавить в HTTPS-блок devops-site следующий фрагмент, проверить nginx -t и перезагрузить конфигурацию.
+
+    location /app/ {
+        proxy_pass http://127.0.0.1:5000/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+Проверить, что /app/health отвечает ok, /app/ увеличивает Visits, а / открывает статический сайт.
+На клиенте использовать curl --cacert ~/devops.crt https://devops.local/app/.
