@@ -16,7 +16,7 @@ if [[ -n ${COURSE_SSH_CONFIG:-} ]]; then
     transport+=" -F \"$COURSE_SSH_CONFIG\""
 fi
 dest=devops:/var/www/devops-site/
-rsync -avz --delete --chmod=D755,F644 -e "$transport" \
+rsync -avz --delete --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r -e "$transport" \
     ${mode[@]+"${mode[@]}"} site/ "$dest" || exit 1
 [[ $# == 0 ]] || exit 0
 curl --noproxy '*' -fsS --max-time 8 \
