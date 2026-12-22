@@ -91,3 +91,34 @@ Gunicorn доступен на ВМ по 127.0.0.1:5000. Снимок s05-docker
 
 Проверить, что /app/health отвечает ok, /app/ увеличивает Visits, а / открывает статический сайт.
 На клиенте использовать curl --cacert ~/devops.crt https://devops.local/app/.
+
+## 10. Ansible
+
+ПР № 11 выполняется на отдельной чистой Ubuntu Server 24.04. Управляющий узел — Mac с ansible-core 2.18.20. В inventory узел devops-vm соответствует ВМ pr11-lab в Multipass. Адрес ВМ указан в обоих файлах inventory. Перед запуском сверьте адрес и отпечаток ключа хоста через консоль ВМ.
+
+Проект расположен в каталоге `ansible/`. Для первичной настройки нужен пользователь student с sudo и открытым ключом из `~/.ssh/devops_vm.pub` в authorized_keys. Закрытый ключ `~/.ssh/devops_vm` остаётся на управляющем узле. После установки ключа для devops роль ssh отключает вход по паролю. Учебная учётная запись devops имеет полный доступ через sudo без пароля. Пользователь ubuntu сохранён для управления через Multipass.
+
+- `base` устанавливает зависимости и Docker Engine из официального репозитория. На ARM64 для контейнера linux/amd64 устанавливается qemu-user-static.
+- `ssh` создаёт devops, проверяет настройки sudo и SSH, разрешает 22/tcp и 80/tcp в UFW.
+- `nginx` перенаправляет HTTP с порта 80 на 127.0.0.1:5000 и проверяет конфигурацию перед перезагрузкой.
+- `app` загружает образ по SHA из group_vars/all.yml и запускает devops-ci-app с привязкой 127.0.0.1:5000 к порту 5000 контейнера. Проверка готовности требует HTTP 200 и JSON с полем status, равным ok.
+
+Образ ПР № 10 — `ghcr.io/jeno7u/devops-ci-app:55a7954fefeb94788f8c4cfa3b955a68d9692a8b`.
+
+Из корня репозитория выполните установку коллекций и первичную настройку через inventory/bootstrap.ini от student. Пароль sudo вводится по запросу.
+
+```bash
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/bootstrap.ini site.yml --syntax-check
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-become-pass
+```
+
+Повторный запуск и аудит из того же каталога используют inventory/prod.ini от devops. Аудит проверяет SSH, состояние контейнера и прямой ответ приложения без внесения изменений. Последняя команда отдельно проверяет доступ через Nginx.
+
+```bash
+ansible all -m ping
+ansible-playbook site.yml
+ansible-playbook verify.yml
+curl --fail http://192.168.252.5/health
+```

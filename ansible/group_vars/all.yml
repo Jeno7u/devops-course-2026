@@ -1,0 +1,6 @@
+---
+app_image: "ghcr.io/jeno7u/devops-ci-app"
+app_tag: "55a7954fefeb94788f8c4cfa3b955a68d9692a8b"
+app_container_name: "devops-ci-app"
+app_host_port: 5000
+app_internal_port: 5000
